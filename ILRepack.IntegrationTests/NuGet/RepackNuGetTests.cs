@@ -223,7 +223,7 @@ namespace ILRepack.IntegrationTests.NuGet
             Assert.IsTrue(list.Count >= platform.Packages.Count(), 
                 "There should be at least the same number of .dlls as the number of packages");
             Console.WriteLine("Merging {0}", string.Join(",",list));
-            TestHelpers.DoRepackForCmd(new []{"/out:"+Tmp("test.dll"), "/lib:"+tempDirectory}.Concat(platform.Args).Concat(list.Select(Tmp).OrderBy(x => x)));
+            TestHelpers.DoRepackForCmd(new []{"/out:"+Tmp("test.dll"), "/lib:"+tempDirectory}.Concat(TestHelpers.GetNetFrameworkLibArgs()).Concat(platform.Args).Concat(list.Select(Tmp).OrderBy(x => x)));
             Assert.IsTrue(File.Exists(Tmp("test.dll")));
         }
 
@@ -255,7 +255,7 @@ namespace ILRepack.IntegrationTests.NuGet
         void RepackFoo(string assemblyName)
         {
             Console.WriteLine("Merging {0}", assemblyName);
-            TestHelpers.DoRepackForCmd("/out:"+Tmp("test.dll"), Tmp("foo.dll"));
+            TestHelpers.DoRepackForCmd(new[] { "/out:" + Tmp("test.dll"), "/lib:" + tempDirectory }.Concat(TestHelpers.GetNetFrameworkLibArgs()).Concat(new[] { Tmp("foo.dll") }));
             Assert.IsTrue(File.Exists(Tmp("test.dll")));
         }
     }

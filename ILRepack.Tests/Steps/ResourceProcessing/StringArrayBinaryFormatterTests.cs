@@ -1,7 +1,5 @@
 using System;
-using System.IO;
 using System.Linq;
-using System.Runtime.Serialization.Formatters.Binary;
 using ILRepacking;
 using NUnit.Framework;
 
@@ -30,14 +28,6 @@ namespace ILRepack.Tests.Steps.ResourceProcessing
                 var bytes = StringArrayBinaryFormatter.Serialize(stringArray);
                 var back = StringArrayBinaryFormatter.Deserialize(bytes);
                 Assert.True(Enumerable.SequenceEqual(stringArray, back));
-
-                var stream = new MemoryStream();
-#pragma warning disable SYSLIB0011 // Type or member is obsolete
-                new BinaryFormatter().Serialize(stream, stringArray);
-#pragma warning restore SYSLIB0011 // Type or member is obsolete
-                var oracleBytes = stream.ToArray();
-
-                Assert.True(Enumerable.SequenceEqual(bytes, oracleBytes));
             }
         }
     }

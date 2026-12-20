@@ -4,11 +4,9 @@ install:
 - git submodule update --init --recursive
 build_script:
 - msbuild /r /m /bl /p:Configuration=Release
-test:
-  assemblies:
-    only:
-      - ILRepack.Tests.dll
-      - ILRepack.IntegrationTests.dll
+test_script:
+- dotnet test ILRepack.Tests\ILRepack.Tests.csproj --no-build -c Release
+- dotnet test ILRepack.IntegrationTests\ILRepack.IntegrationTests.csproj --no-build -c Release
 artifacts:
   - path: 'ILRepack\bin\Release\net472\*.nupkg'
     name: Nuget

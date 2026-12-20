@@ -16,10 +16,18 @@ namespace ILRepack.Tests.Steps.ResourceProcessing
     [TestFixture]
     internal class BamlGeneratorTests
     {
+        private static readonly string[] TargetAssemblyReferences =
+        {
+            "WindowsBase, Version=4.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35",
+            "PresentationCore, Version=4.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35",
+            "PresentationFramework, Version=4.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35"
+        };
+
         [Test]
         public void GenerateThemesGenericXaml_GivenIncludedXamlFiles_GeneratesSameBamlAsSample()
         {
             var expectedBamlDocument = GetResourceBamlDocument("Sample.xaml");
+            ReplaceAssemblyInfos(expectedBamlDocument, TargetAssemblyReferences);
             var bamlGenerator = CreateBamlGenerator();
 
             var actualBamlDocument = bamlGenerator.GenerateThemesGenericXaml(new[]
@@ -29,6 +37,27 @@ namespace ILRepack.Tests.Steps.ResourceProcessing
             });
 
             AssertDocumentsAreEquivalent(actualBamlDocument, expectedBamlDocument);
+        }
+
+        // The sample is compiled for the target framework of this test project. The markup compiler
+        // of that framework determines which assemblies are listed in the BAML and in which order
+        // (for .NET the list also has System.Windows.Controls.Ribbon). The generator lists the
+        // references of the target assembly, so the assembly records of the sample are replaced
+        // with these references before the comparison.
+        private static void ReplaceAssemblyInfos(BamlDocument document, string[] assemblyFullNames)
+        {
+            int index = document.FindIndex(record => record is AssemblyInfoRecord);
+            document.RemoveAll(record => record is AssemblyInfoRecord);
+
+            var assemblyInfos = assemblyFullNames
+                .Select((name, id) => new AssemblyInfoRecord { AssemblyFullName = name, AssemblyId = (ushort)id })
+                .ToList();
+            document.InsertRange(index, assemblyInfos);
+
+            foreach (var xmlns in document.OfType<XmlnsPropertyRecord>())
+            {
+                xmlns.AssemblyIds = assemblyInfos.Select(info => info.AssemblyId).ToArray();
+            }
         }
 
         [Test]
@@ -110,12 +139,11 @@ namespace ILRepack.Tests.Steps.ResourceProcessing
                 new AssemblyNameDefinition("ClassLibrary", Version.Parse("1.0")),
                 "ClassLibrary", ModuleKind.Dll);
 
-            var references = new Mono.Collections.Generic.Collection<AssemblyNameReference>
+            var references = new Mono.Collections.Generic.Collection<AssemblyNameReference>();
+            foreach (string reference in TargetAssemblyReferences)
             {
-                AssemblyNameReference.Parse("WindowsBase, Version=4.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35"),
-                AssemblyNameReference.Parse("PresentationCore, Version=4.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35"),
-                AssemblyNameReference.Parse("PresentationFramework, Version=4.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35")
-            };
+                references.Add(AssemblyNameReference.Parse(reference));
+            }
 
             return new BamlGenerator(logger ?? Mock.Of<ILogger>(), references, mainAssembly);
         }
