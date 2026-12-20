@@ -9,6 +9,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="CommandLineTests.cs" />
+    <Compile Include="ConfigMergerTests.cs" />
     <Compile Include="MiscTests.cs" />
     <Compile Include="PdbStrTest.cs" />
     <Compile Include="RepackLoggerTests.cs" />

@@ -55,11 +55,32 @@ namespace ILRepacking
 
                 CleanupRedirectedAssemblies(firstFile.Root, mergedAssemblies);
 
+                EnsureConfigSectionsFirst(firstFile.Root);
+
                 firstFile.Save(repack.Options.OutputFile + ".config");
             }
             catch (Exception e)
             {
                 repack.Logger.Error("Failed to merge configuration files: " + e);
+            }
+        }
+
+        // System.Configuration requires <configSections> to be the first child of <configuration>.
+        private static void EnsureConfigSectionsFirst(XElement root)
+        {
+            var configSections = root.Elements("configSections").ToArray();
+
+            if (configSections.Length == 0)
+                return;
+
+            foreach (var config in configSections)
+            {
+                config.Remove();
+            }
+
+            for (var i = configSections.Length - 1; i >= 0; i--)
+            {
+                root.AddFirst(configSections[i]);
             }
         }
 
