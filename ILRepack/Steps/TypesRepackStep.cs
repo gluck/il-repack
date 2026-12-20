@@ -76,6 +76,8 @@ namespace ILRepacking.Steps
                     _repackImporter.Import(r, _repackContext.TargetAssemblyMainModule.Types, ShouldInternalize(r, internalizeAssembly));
                 }
             }
+
+            _repackImporter.ImportDeferredFields();
         }
 
         private bool IsTypeForwarder(ExportedType exportedType)

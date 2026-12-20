@@ -31,6 +31,8 @@ namespace ILRepacking
 
         TypeDefinition Import(TypeDefinition type, Collection<TypeDefinition> col, bool internalize);
 
+        void ImportDeferredFields();
+
         void Import(ExportedType type, Collection<ExportedType> col, ModuleDefinition module);
     }
 }

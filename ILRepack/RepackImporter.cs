@@ -31,6 +31,7 @@ namespace ILRepacking
         private readonly RepackOptions _options;
         private readonly Dictionary<AssemblyDefinition, int> _aspOffsets;
         private readonly Dictionary<ImportDebugInformation, ImportDebugInformation> _importDebugInformations = new();
+        private readonly List<KeyValuePair<FieldDefinition, TypeDefinition>> _deferredFields = new();
         private readonly static Instruction _dummyInstruction = Instruction.Create(OpCodes.Nop);
 
         const string ExcludeInternalizeAttName = "RepackExcludeInternalizeAttribute";
@@ -320,8 +321,73 @@ namespace ILRepacking
         {
             if (nt.Fields.Any(x => x.Name == field.Name && x.FieldType.FullName == field.FieldType.FullName))
             {
+                // The type of the existing field can be a type of another merged assembly that only has
+                // the same name as the type of this field. Whether both types are merged into one type
+                // is known after all types are imported, see ImportDeferredFields.
+                if (IsDefinedInMergedAssembly(field.FieldType))
+                {
+                    _deferredFields.Add(new KeyValuePair<FieldDefinition, TypeDefinition>(field, nt));
+                }
+
                 return;
             }
+
+            CloneField(field, nt);
+        }
+
+        /// <summary>
+        /// Clones the fields that were skipped because the target type had a field with the same name
+        /// and the same type name, when the type of that field is a different type in the merged assembly.
+        /// To be called after all types are imported.
+        /// </summary>
+        public void ImportDeferredFields()
+        {
+            foreach (var pair in _deferredFields)
+            {
+                FieldDefinition field = pair.Key;
+                TypeDefinition nt = pair.Value;
+
+                TypeDefinition fieldType = _repackContext.GetMergedTypeFromTypeRef(field.FieldType);
+                if (fieldType == null || nt.Fields.Any(x => x.Name == field.Name && GetMergedType(x.FieldType) == fieldType))
+                {
+                    continue;
+                }
+
+                CloneField(field, nt);
+            }
+
+            _deferredFields.Clear();
+        }
+
+        private TypeDefinition GetMergedType(TypeReference type)
+        {
+            if (type is TypeDefinition definition && definition.Module == _repackContext.TargetAssemblyMainModule)
+            {
+                return definition;
+            }
+
+            return _repackContext.GetMergedTypeFromTypeRef(type);
+        }
+
+        private bool IsDefinedInMergedAssembly(TypeReference type)
+        {
+            if (type is TypeSpecification || type.IsGenericParameter)
+            {
+                return false;
+            }
+
+            string assemblyName = type.Scope switch
+            {
+                AssemblyNameReference assembly => assembly.Name,
+                ModuleDefinition module => module.Assembly?.Name.Name,
+                _ => null
+            };
+
+            return assemblyName != null && _repackContext.MergedAssemblies.Any(x => x.Name.Name == assemblyName);
+        }
+
+        private void CloneField(FieldDefinition field, TypeDefinition nt)
+        {
             FieldDefinition nf = new FieldDefinition(field.Name, field.Attributes, Import(field.FieldType, nt));
             nt.Fields.Add(nf);
 

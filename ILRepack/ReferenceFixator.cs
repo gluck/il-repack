@@ -72,9 +72,19 @@ namespace ILRepacking
             if (field.DeclaringType.IsDefinition && !field.IsDefinition)
             {
                 var matches = ((TypeDefinition)field.DeclaringType).Fields.Where(f => f.Name == field.Name).ToList();
-                FieldDefinition def = matches.Count > 1 ?
-                                      matches.FirstOrDefault(f => f.FieldType.FullName == field.FieldType.FullName) :
-                                      matches.FirstOrDefault();
+                FieldDefinition def;
+                if (matches.Count > 1)
+                {
+                    // The field type can be a duplicate type that was renamed during the merge,
+                    // so the fixed types are compared, not the types as written in the references.
+                    string fieldTypeName = (Fix(field.FieldType) ?? field.FieldType).FullName;
+                    def = matches.FirstOrDefault(f => (Fix(f.FieldType) ?? f.FieldType).FullName == fieldTypeName);
+                }
+                else
+                {
+                    def = matches.FirstOrDefault();
+                }
+
                 if (def == null)
                     throw new NullReferenceException("Field \"" + field + "\" with field type \"" + field.FieldType + "\" not found in type \"" + field.DeclaringType + "\".");
                 return def;

@@ -149,6 +149,12 @@ namespace ILRepack.IntegrationTests
             Assert.NotNull(process);
 
             bool processEnded = process.WaitForExit(ScenarioProcessWaitTimeInMs);
+            if (!processEnded)
+            {
+                // The output below can be read to the end only after the process has exited.
+                process.Kill(entireProcessTree: true);
+            }
+
             Console.WriteLine("\nScenario '{0}' STDOUT: {1}", processName, process.StandardOutput.ReadToEnd());
 
             Assert.That(processEnded, Is.True, "Process has not ended.");
