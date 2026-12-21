@@ -6,7 +6,7 @@ build_script:
 - msbuild /r /m /bl /p:Configuration=Release
 test_script:
 - dotnet test ILRepack.Tests\ILRepack.Tests.csproj --no-build -c Release
-- dotnet test ILRepack.IntegrationTests\ILRepack.IntegrationTests.csproj --no-build -c Release --logger "console;verbosity=normal" --blame-hang-timeout 10m --blame-hang-dump-type none
+- dotnet test ILRepack.IntegrationTests\ILRepack.IntegrationTests.csproj --no-build -c Release --blame-hang-timeout 10m --blame-hang-dump-type none
 artifacts:
   - path: 'ILRepack\bin\Release\net472\*.nupkg'
     name: Nuget

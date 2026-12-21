@@ -46,7 +46,7 @@ namespace ILRepacking
                 validConfigFiles.RemoveAt(0);
                 foreach (var configFile in validConfigFiles)
                 {
-                    MergeElements(firstFile.Root, configFile.Root, new());
+                    MergeElements(firstFile.Root, configFile.Root);
                 }
 
                 CleanupMultipleStartups(firstFile.Root);
@@ -152,40 +152,25 @@ namespace ILRepacking
         }
 
         // Merge "merged" document B into "source" A
-        private static void MergeElements(XElement parentA, XElement parentB, HashSet<XElement> state)
+        private static void MergeElements(XElement parentA, XElement parentB)
         {
-            // merge per-element content from parentB into parentA
+            // merge the child elements of parentB into parentA, one level at a time
             //
-            foreach (XNode nodeB in parentB.DescendantNodes())
+            foreach (XElement childB in parentB.Elements())
             {
-                if (nodeB is not XElement childB) continue;
-
-                if (state.Contains(childB)) continue;
-
-                // merge childB with first equivalent childA
+                // merge childB with the first equivalent child of parentA
                 // equivalent childB1, childB2,.. will be combined
                 //
-                bool isMatchFound = false;
-                foreach (XElement childA in parentA.Descendants())
+                XElement childA = parentA.Elements().FirstOrDefault(a => ShouldMerge(a, childB));
+                if (childA != null)
                 {
-                    if (ShouldMerge(childA, childB))
-                    {
-                        MergeElements(childA, childB, state);
-                        isMatchFound = true;
-                        break;
-                    }
+                    MergeElements(childA, childB);
                 }
-
-                // if there is no equivalent childA, add childB into parentA
-                //
-                if (isMatchFound)
-                    return;
-
-                parentA.Add(childB);
-
-                foreach (var e in childB.DescendantsAndSelf())
+                else
                 {
-                    state.Add(e);
+                    // there is no equivalent childA, add a copy of childB with all its content into parentA
+                    //
+                    parentA.Add(childB);
                 }
             }
         }
