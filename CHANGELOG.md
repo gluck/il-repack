@@ -1,5 +1,10 @@
 # IL Repack changelog
 
+## 2.0.49
+ * Fix #417, PR #434 - `<configSections>` is now the first element of the merged config
+ * Fix config merger leaving out elements after the first one present in both files
+ * Fix "Field not found" when merging assemblies with same-name fields of same-name types (regression from #424)
+
 ## 2.0.48
  * PR #430 - support for patching System.Resources.Extensions resources
 
