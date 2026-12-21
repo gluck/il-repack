@@ -4,7 +4,6 @@ using System.Reactive;
 using System.Reactive.Concurrency;
 using System.Reactive.Linq;
 using System.Reactive.Subjects;
-using System.Reflection;
 using System.Text;
 
 namespace ILRepack.IntegrationTests.Helpers
@@ -13,6 +12,9 @@ namespace ILRepack.IntegrationTests.Helpers
     // https://github.com/paulcbetts/peasant/blob/master/Peasant/Helpers/ObservableProcess.cs
     public class ObservableProcess : IObservable<int>
     {
+        // peverify of a large merged assembly takes several minutes on a slow machine
+        const int TimeoutInMs = 5 * 60 * 1000;
+
         readonly AsyncSubject<int> exit = new AsyncSubject<int>();
         readonly object gate = 42;
         readonly ReplaySubject<string> output = new ReplaySubject<string>();
@@ -40,15 +42,27 @@ namespace ILRepack.IntegrationTests.Helpers
                 int exitCode;
                 try
                 {
-                    process.WaitForExit(60 * 1000);
+                    if (!process.WaitForExit(TimeoutInMs))
+                    {
+                        process.Kill();
+                        throw new TimeoutException(
+                            $"'{startInfo.FileName}' did not exit within {TimeoutInMs / 1000} seconds and was stopped.");
+                    }
+
+                    // WaitForExit without a timeout also waits until the redirected output and error
+                    // are read to the end.
+                    process.WaitForExit();
+                    exitCode = process.ExitCode;
+                }
+                catch (Exception ex)
+                {
+                    // Without this the subscribers of Output wait forever.
+                    output.OnError(ex);
+                    exit.OnError(ex);
+                    return;
                 }
                 finally
                 {
-                    // recreate flush logic from System.Diagnostics.Process
-                    WaitUntilEndOfFile("output");
-                    WaitUntilEndOfFile("error");
-
-                    exitCode = process.ExitCode;
                     process.OutputDataReceived -= OnReceived;
                     process.ErrorDataReceived -= OnReceived;
                     process.Close();
@@ -102,20 +116,6 @@ namespace ILRepack.IntegrationTests.Helpers
             lock (gate)
             {
                 output.OnNext(ReparseAsciiDataAsUtf8(e.Data));
-            }
-        }
-
-        void WaitUntilEndOfFile(string field)
-        {
-            var fi = process.GetType().GetField(field, BindingFlags.NonPublic | BindingFlags.Instance);
-            if (fi != null)
-            {
-                var sr = fi.GetValue(process);
-                if (sr != null)
-                {
-                    var m = sr.GetType().GetMethod("WaitUtilEOF", BindingFlags.NonPublic | BindingFlags.Instance);
-                    m.Invoke(sr, null);
-                }
             }
         }
 
